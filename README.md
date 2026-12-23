@@ -2,7 +2,9 @@
 
 A notification platform for a 365-home residential community. It replaces notification software the HOA reported spending about **$6,000 a year** on with a serverless system projected to cost **about $50 a year**.
 
-**▶ [Watch the 2-minute walkthrough](media/crystal-park-walkthrough.mp4)** (all residents and phone numbers in it are simulated)
+**▶ 2-minute walkthrough** (all residents and phone numbers in it are simulated):
+
+https://github.com/user-attachments/assets/55814bbb-c825-49f0-aee4-d19fffaf1660
 
 ![Office app: find a household and notify it with one click](media/packages.jpg)
 
@@ -67,11 +69,12 @@ Their existing tool cost about $500 a month. The underlying costs are far lower:
 
 ## Business impact
 
-| | Before | After (projected) |
-| --- | --- | --- |
-| Annual cost | ~$6,000 (as reported by the HOA) | ~$50 |
-| Package notice | Multi-field form | One click |
-| Emergency alert | No proof of delivery | 600+ residents in one guarded send, tracked per person |
+| Area | Result |
+| --- | --- |
+| Annual cost | ~$6,000 (as reported by the HOA) → ~$50 projected |
+| Package notice | One click notifies the whole household, free |
+| Emergency alert | 600+ residents in one guarded send, tracked per person |
+| Follow-up | Automatic retries and a call list for anyone unreachable |
 
 *Estimate: a $1.10/month texting number, about 5 emergency alerts a year at about 1 cent per text, and one-time opt-in texts. Package alerts use free web push.*
 
