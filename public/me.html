@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My alerts · Crystal Park</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Crystal Park">
+<meta name="theme-color" content="#2f6f5e">
+<link rel="manifest" id="manifest" href="/manifest.webmanifest">
+</head>
+<body><header class="top"><div class="wrap"><div class="brand">Crystal Park</div></div></header>
+<main class="wrap narrow" id="main"><div class="card" style="margin-top:16px">Loading…</div></main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const params = new URLSearchParams(location.search);
+let token = params.get('t');
+try { if (token) localStorage.setItem('cp_token', token); else token = localStorage.getItem('cp_token'); } catch (e) {}
+if (token) $('#manifest').href = '/manifest.webmanifest?t=' + encodeURIComponent(token);
+
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+function b64ToU8(b64) { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4)); return Uint8Array.from(s, (c) => c.charCodeAt(0)); }
+
+async function saveTokenForSW() {
+  const cache = await caches.open('cp-settings');
+  await cache.put('/__token', new Response(token));
+}
+
+async function load() {
+  if (!token) { $('#main').innerHTML = '<div class="card" style="margin-top:16px"><h1>Link needed</h1><p>Please open the personal link from the office, or <a href="/join">sign up</a>.</p></div>'; return; }
+  const res = await fetch('/api/r/me?t=' + encodeURIComponent(token));
+  const d = await res.json();
+  if (!res.ok) { $('#main').innerHTML = `<div class="card" style="margin-top:16px"><p>${esc(d.error)}</p></div>`; return; }
+  const r = d.resident;
+  let reg = null, sub = null;
+  if (pushSupported) {
+    reg = await navigator.serviceWorker.register('/sw.js');
+    await saveTokenForSW();
+    sub = await reg.pushManager.getSubscription();
+  }
+  const pushOn = sub && Notification.permission === 'granted';
+
+  let pushCard;
+  if (pushOn) {
+    pushCard = `<span class="pill ok">Notifications are ON for this phone</span>
+      <p class="small">You'll get package and emergency notifications here.</p>
+      <button class="btn secondary small" id="testBtn">Send me a test</button> <button class="btn secondary small" id="offBtn">Turn off</button>`;
+  } else if (isIOS && !standalone) {
+    pushCard = `<span class="pill warn">One more step on iPhone</span>
+      <ol class="steps small"><li>Tap the <b>Share</b> button <span aria-hidden="true">(square with an arrow)</span> at the bottom of Safari.</li>
+      <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Crystal Park</b> from your home screen and tap <b>Turn on notifications</b>.</li></ol>
+      <p class="small muted">Needs iOS 16.4 or newer. Emergency alerts still come by text either way.</p>`;
+  } else if (!pushSupported) {
+    pushCard = `<span class="pill">This browser can't show notifications</span><p class="small">Try Chrome or Safari. Emergency alerts still come by text.</p>`;
+  } else if (Notification.permission === 'denied') {
+    pushCard = `<span class="pill bad">Notifications are blocked</span><p class="small">Allow notifications for this site in your browser or phone settings, then reload this page.</p>`;
+  } else if (!d.vapid_public_key) {
+    pushCard = `<span class="pill">Notifications aren't set up yet</span><p class="small">The office is still setting this up. Emergency alerts still come by text.</p>`;
+  } else {
+    pushCard = `<p>Get a notification the moment a package arrives for you.</p><button class="btn block" id="onBtn">Turn on notifications</button>`;
+  }
+
+  const smsCard = !r.phone ? `<span class="pill">No mobile number on file</span><p class="small">Ask the office to add your number so you get emergency texts.</p>`
+    : r.opted_out ? `<span class="pill bad">Emergency texts are OFF</span><p class="small">You replied STOP. To turn them back on, text <b>START</b> to the Crystal Park number.</p>`
+    : r.sms_opt_in ? `<span class="pill ok">Emergency texts are ON</span><p class="small">to ${esc(r.phone)}</p>`
+    : `<span class="pill warn">Please reply YES</span><p class="small">We texted ${esc(r.phone)}. Reply <b>YES</b> to that message to turn on emergency alerts.</p>`;
+
+  $('#main').innerHTML = `
+    ${params.get('new') ? '<div class="banner ok" style="margin-top:16px"><b>You\'re signed up!</b> Bookmark this page. It\'s your personal link.</div>' : ''}
+    <div class="card" style="margin-top:16px"><h1>Hi ${esc(r.first_name)}</h1><p class="muted">${esc(r.address)}</p></div>
+    <div class="card"><h2>Packages waiting at the office</h2>
+      ${d.packages.length ? d.packages.map((p) => `<div class="result"><b>Package</b><div class="small muted">Arrived ${when(p.logged_at)}</div></div>`).join('') : '<p class="muted">Nothing waiting right now.</p>'}</div>
+    <div class="card"><h2>Package notifications</h2>${pushCard}</div>
+    <div class="card"><h2>Emergency alerts</h2>${smsCard}</div>
+    <div class="card"><h2>Recent messages</h2>${d.notices.length ? d.notices.map((n) => `<div class="result" style="cursor:default">${n.kind === 'emergency' ? '<span class="pill bad">Emergency</span> ' : ''}<b>${esc(n.title)}</b><div class="small">${esc(n.body)}</div><div class="small muted">${when(n.created_at)}</div></div>`).join('') : '<p class="muted">No messages yet.</p>'}</div>`;
+
+  $('#onBtn')?.addEventListener('click', async () => {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return load();
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(d.vapid_public_key) });
+      await fetch('/api/r/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: token, subscription: s.toJSON() }) });
+      load();
+    } catch (e) { alert('Could not turn on notifications: ' + e.message); }
+  });
+  $('#testBtn')?.addEventListener('click', async () => {
+    // Re-save subscription in case it changed, then ask for a test push
+    await fetch('/api/r/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: token, subscription: sub.toJSON() }) });
+    await fetch('/api/r/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: token }) });
+    $('#testBtn').textContent = 'Test sent, should arrive in a few seconds';
+  });
+  $('#offBtn')?.addEventListener('click', async () => {
+    await fetch('/api/r/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: token, endpoint: sub.endpoint }) });
+    await sub.unsubscribe(); load();
+  });
+  // Keep the server's copy of this phone's subscription fresh
+  if (pushOn) fetch('/api/r/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: token, subscription: sub.toJSON() }) });
+}
+load();
+</script></body></html>
