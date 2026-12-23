@@ -1,0 +1,18 @@
+{
+  "name": "crystal-park",
+  "version": "1.0.0",
+  "description": "Crystal Park package and emergency notification system",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "db:init:local": "wrangler d1 execute crystal-park --local --file=schema.sql",
+    "db:init": "wrangler d1 execute crystal-park --remote --file=schema.sql",
+    "db:demo:local": "wrangler d1 execute crystal-park --local --file=demo/seed.sql",
+    "vapid": "node scripts/gen-vapid.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.166.0"
+  },
+  "private": true,
+  "type": "module"
+}

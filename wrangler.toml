@@ -1,0 +1,35 @@
+name = "crystal-park"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "crystal-park"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Runs the message queue every minute (free on Workers Free plan)
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# Set to "true" to text package notices to residents who have no push device (costs ~1 cent each)
+PACKAGE_SMS_FALLBACK = "false"
+# Used for the cost estimate on the emergency screen (Telnyx toll-free incl. carrier fee)
+SMS_COST_PER_SEGMENT = "0.0097"
+BATCH_SIZE = "35"
+VAPID_SUBJECT = "mailto:office@crystalpark.example"
+
+# Secrets (set with `npx wrangler secret put NAME`, never put them in this file):
+#   PUBLIC_URL         - your site address (setup.bat sets it)
+#   SETUP_KEY          - one-time key to create the first admin
+#   VAPID_PUBLIC_KEY   - from `npm run vapid`
+#   VAPID_PRIVATE_JWK  - from `npm run vapid`
+#   TELNYX_API_KEY     - Telnyx portal > API Keys
+#   TELNYX_FROM        - your Telnyx toll-free number, e.g. +18885551234
+#   TELNYX_PROFILE_ID  - (optional) messaging profile id
+#   TELNYX_PUBLIC_KEY  - Telnyx portal > Keys & Credentials > Public Key (verifies webhooks)
+#   WEBHOOK_SECRET     - (optional) random string, used if TELNYX_PUBLIC_KEY is not set
